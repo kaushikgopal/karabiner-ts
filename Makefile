@@ -73,4 +73,4 @@ fmt-all:		## prettier all files
 	@echo "--- This script will run prettier on all files"
 	@bunx prettier --write "src/**/*.ts"
 
--include $(HOME)/.config/make/makefile-helpers.mk
+-include $(or $(XDG_CONFIG_HOME),$(HOME)/.config)/helpers.mk
