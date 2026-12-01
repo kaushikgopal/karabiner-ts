@@ -13,9 +13,6 @@ WINDOW_LAYOUT_LOG := $(HOME)/Library/Logs/$(WINDOW_LAYOUT_NAME).log
 
 default: ts
 
-help:			## list out commands with descriptions
-	@sed -ne '/@sed/!s/## //p' $(MAKEFILE_LIST)
-
 ts:			## generate and install karabiner.json (using bun + typescript)
 	bun run src/main.ts
 	cp ./karabiner.json ~/.config/karabiner/
@@ -75,3 +72,5 @@ fmt:			## prettier changed files on this branch
 fmt-all:		## prettier all files
 	@echo "--- This script will run prettier on all files"
 	@bunx prettier --write "src/**/*.ts"
+
+-include $(HOME)/.config/make/makefile-helpers.mk
