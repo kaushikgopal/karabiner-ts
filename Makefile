@@ -5,8 +5,6 @@
 WINDOW_LAYOUT_PACKAGE := $(CURDIR)/kg-windowlayout-karabiner-server
 WINDOW_LAYOUT_NAME := kg-windowlayout-karabiner-server
 WINDOW_LAYOUT_LABEL := kg-windowlayout-karabiner-server
-WINDOW_LAYOUT_LEGACY_NAME := kg-windowlayout-karabiner-server
-WINDOW_LAYOUT_LEGACY_LABEL := sh.kau.$(WINDOW_LAYOUT_LEGACY_NAME)
 WINDOW_LAYOUT_APP := $(HOME)/Applications/$(WINDOW_LAYOUT_NAME).app
 WINDOW_LAYOUT_PROGRAM := $(WINDOW_LAYOUT_APP)/Contents/MacOS/$(WINDOW_LAYOUT_NAME)
 WINDOW_LAYOUT_AGENT := $(HOME)/Library/LaunchAgents/$(WINDOW_LAYOUT_LABEL).plist
@@ -34,18 +32,12 @@ check:			## typecheck (tsc --noEmit)
 install-window-server:	## reinstall the window server, reset its Accessibility grant, open Settings (not left running)
 	swift build --package-path $(WINDOW_LAYOUT_PACKAGE) --configuration release
 	-@launchctl bootout gui/$(shell id -u)/$(WINDOW_LAYOUT_LABEL) 2>/dev/null
-	-@launchctl bootout gui/$(shell id -u)/$(WINDOW_LAYOUT_LEGACY_LABEL) 2>/dev/null
-	rm -rf $(WINDOW_LAYOUT_APP) $(HOME)/Applications/$(WINDOW_LAYOUT_LEGACY_NAME).app
-	rm -f $(HOME)/Library/LaunchAgents/$(WINDOW_LAYOUT_LEGACY_LABEL).plist
+	rm -rf $(WINDOW_LAYOUT_APP)
 	-tccutil reset Accessibility $(WINDOW_LAYOUT_LABEL) 2>/dev/null
-	-tccutil reset Accessibility $(WINDOW_LAYOUT_LEGACY_LABEL) 2>/dev/null
 	mkdir -p $(HOME)/Applications $(HOME)/Library/LaunchAgents $(HOME)/Library/Logs
 	mkdir -p $(WINDOW_LAYOUT_APP)/Contents/MacOS $(WINDOW_LAYOUT_APP)/Contents/Resources
 	install -m 755 $$(swift build --package-path $(WINDOW_LAYOUT_PACKAGE) --configuration release --show-bin-path)/CustomKarabinerWindowLayoutServer $(WINDOW_LAYOUT_PROGRAM)
-	sed \
-		-e 's|$(WINDOW_LAYOUT_LEGACY_LABEL)|$(WINDOW_LAYOUT_LABEL)|g' \
-		-e 's|$(WINDOW_LAYOUT_LEGACY_NAME)|$(WINDOW_LAYOUT_NAME)|g' \
-		$(WINDOW_LAYOUT_PACKAGE)/Info.plist > $(WINDOW_LAYOUT_APP)/Contents/Info.plist
+	cp $(WINDOW_LAYOUT_PACKAGE)/Info.plist $(WINDOW_LAYOUT_APP)/Contents/Info.plist
 	printf '%s\n' "installed $$(date)" > $(WINDOW_LAYOUT_APP)/Contents/Resources/source.sha256
 	codesign --force --deep --sign - --identifier $(WINDOW_LAYOUT_LABEL) $(WINDOW_LAYOUT_APP)
 	sed \
