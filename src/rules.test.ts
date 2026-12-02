@@ -101,7 +101,7 @@ describe("window layout rules", () => {
       KeyCode.S,
       KeyCode.Num0,
       KeyCode.B,
-      KeyCode.T,
+      KeyCode.R,
       KeyCode.Y,
     ]);
     assertHyperModifiers(launchers);

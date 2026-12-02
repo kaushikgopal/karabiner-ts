@@ -285,7 +285,7 @@ const appWindowShortcuts: AppWindowShortcut[] = [
     cascadeOffset: 48,
   },
   {
-    ...appWindowShortcut(KeyCode.T, "com.superlogical.rex", [
+    ...appWindowShortcut(KeyCode.R, "com.superlogical.rex", [
       terminalFocusedLayout,
       wideLayout,
     ]),
