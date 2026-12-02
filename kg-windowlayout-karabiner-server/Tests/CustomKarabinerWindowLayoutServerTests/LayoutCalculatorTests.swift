@@ -135,9 +135,64 @@ final class LayoutCalculatorTests: XCTestCase {
       LayoutCalculator.cascadeFrame(
         frame, index: 1, offset: offset, screen: laptopScreen, screenFrame: .visible),
       CGRect(x: 148, y: 124, width: 1500, height: 900))
+    // After hitting the right edge (maxX = 228), x reverses direction instead of piling up.
     XCTAssertEqual(
       LayoutCalculator.cascadeFrame(
-        frame, index: 10, offset: offset, screen: laptopScreen, screenFrame: .visible),
+        frame, index: 3, offset: offset, screen: laptopScreen, screenFrame: .visible),
+      CGRect(x: 148, y: 172, width: 1500, height: 900))
+  }
+
+  func testCascadeFramesBounceOffDisplayEdges() {
+    // visibleFrame = (0, 33, 1728, 1084) -> minX=0, maxX=248, minY=33, maxY=217
+    let baseFrame = CGRect(x: 200, y: 60, width: 1480, height: 900)
+    let frames = LayoutCalculator.cascadeFrames(
+      baseFrame: baseFrame,
+      count: 5,
+      offset: CascadeOffset(x: 20, y: -20),
+      screen: laptopScreen,
+      screenFrame: .visible)
+
+    XCTAssertEqual(
+      frames,
+      [
+        CGRect(x: 200, y: 60, width: 1480, height: 900),
+        CGRect(x: 220, y: 40, width: 1480, height: 900),
+        CGRect(x: 240, y: 60, width: 1480, height: 900),
+        CGRect(x: 220, y: 80, width: 1480, height: 900),
+        CGRect(x: 200, y: 100, width: 1480, height: 900),
+      ])
+  }
+
+  func testCascadeFramesStartingAtTopEdgeImmediatelyStepDownRight() {
+    let baseFrame = CGRect(x: 100, y: 33, width: 1400, height: 900)
+    let frames = LayoutCalculator.cascadeFrames(
+      baseFrame: baseFrame,
+      count: 3,
+      offset: CascadeOffset(x: 20, y: -20),
+      screen: laptopScreen,
+      screenFrame: .visible)
+
+    XCTAssertEqual(
+      frames,
+      [
+        CGRect(x: 100, y: 33, width: 1400, height: 900),
+        CGRect(x: 120, y: 53, width: 1400, height: 900),
+        CGRect(x: 140, y: 73, width: 1400, height: 900),
+      ])
+  }
+
+  func testCascadeFramesClampEdgeBehaviorPinsAtScreenEdge() {
+    let frame = CGRect(x: 100, y: 100, width: 1500, height: 900)
+    let offset = CascadeOffset(x: 48, y: 24)
+
+    XCTAssertEqual(
+      LayoutCalculator.cascadeFrame(
+        frame,
+        index: 10,
+        offset: offset,
+        screen: laptopScreen,
+        screenFrame: .visible,
+        edgeBehavior: .clamp),
       CGRect(x: 228, y: 217, width: 1500, height: 900))
   }
 

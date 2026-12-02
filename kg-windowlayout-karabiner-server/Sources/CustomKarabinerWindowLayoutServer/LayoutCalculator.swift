@@ -68,23 +68,59 @@ struct LayoutCalculator {
     return CGRect(origin: origin, size: roundedSize)
   }
 
+  /// Computes `count` cascaded frames starting from `baseFrame` (index 0).
+  /// Each subsequent window steps by `offset` within the reference frame;
+  /// when stepping on an axis would cross an edge, `.bounce` reverses that axis
+  /// so windows keep fanning out, while `.clamp` pins them to the edge.
+  static func cascadeFrames(
+    baseFrame: CGRect,
+    count: Int,
+    offset: CascadeOffset,
+    screen: ScreenGeometry,
+    screenFrame: ScreenFrame,
+    edgeBehavior: CascadeEdgeBehavior = .bounce
+  ) -> [CGRect] {
+    guard count > 0 else { return [] }
+    let referenceFrame = screen.referenceFrame(screenFrame)
+    let minX = referenceFrame.minX
+    let maxX = max(minX, referenceFrame.maxX - baseFrame.width)
+    let minY = referenceFrame.minY
+    let maxY = max(minY, referenceFrame.maxY - baseFrame.height)
+
+    var frames: [CGRect] = [baseFrame]
+    guard count > 1 else { return frames }
+
+    var x = clamp(minimum: minX, value: baseFrame.minX, maximum: maxX)
+    var y = clamp(minimum: minY, value: baseFrame.minY, maximum: maxY)
+    var dx = CGFloat(offset.x)
+    var dy = CGFloat(offset.y)
+
+    for _ in 1..<count {
+      x = stepAxis(
+        current: x, delta: &dx, minimum: minX, maximum: maxX, edgeBehavior: edgeBehavior)
+      y = stepAxis(
+        current: y, delta: &dy, minimum: minY, maximum: maxY, edgeBehavior: edgeBehavior)
+      frames.append(CGRect(origin: CGPoint(x: x.rounded(), y: y.rounded()), size: baseFrame.size))
+    }
+    return frames
+  }
+
   static func cascadeFrame(
     _ frame: CGRect,
     index: Int,
     offset: CascadeOffset,
     screen: ScreenGeometry,
-    screenFrame: ScreenFrame
+    screenFrame: ScreenFrame,
+    edgeBehavior: CascadeEdgeBehavior = .bounce
   ) -> CGRect {
-    let referenceFrame = screen.referenceFrame(screenFrame)
-    let x = clamp(
-      minimum: referenceFrame.minX,
-      value: frame.minX + CGFloat(index) * CGFloat(offset.x),
-      maximum: referenceFrame.maxX - frame.width)
-    let y = clamp(
-      minimum: referenceFrame.minY,
-      value: frame.minY + CGFloat(index) * CGFloat(offset.y),
-      maximum: referenceFrame.maxY - frame.height)
-    return CGRect(origin: CGPoint(x: x.rounded(), y: y.rounded()), size: frame.size)
+    guard index > 0 else { return frame }
+    return cascadeFrames(
+      baseFrame: frame,
+      count: index + 1,
+      offset: offset,
+      screen: screen,
+      screenFrame: screenFrame,
+      edgeBehavior: edgeBehavior)[index]
   }
 
   static func anchoredOrigin(
@@ -133,6 +169,28 @@ struct LayoutCalculator {
 
   private static func resolve(_ length: RelativeLength, referenceLength: CGFloat) -> CGFloat {
     referenceLength * CGFloat(length.fraction) + CGFloat(length.points)
+  }
+
+  private static func stepAxis(
+    current: CGFloat,
+    delta: inout CGFloat,
+    minimum: CGFloat,
+    maximum: CGFloat,
+    edgeBehavior: CascadeEdgeBehavior
+  ) -> CGFloat {
+    guard minimum < maximum else { return minimum }
+    guard delta != 0 else { return clamp(minimum: minimum, value: current, maximum: maximum) }
+    let next = current + delta
+    if next >= minimum && next <= maximum {
+      return next
+    }
+    switch edgeBehavior {
+    case .bounce:
+      delta = -delta
+      return clamp(minimum: minimum, value: current + delta, maximum: maximum)
+    case .clamp:
+      return clamp(minimum: minimum, value: next, maximum: maximum)
+    }
   }
 
   /// Inverted bounds mean the window is oversized, so pin its leading edge.

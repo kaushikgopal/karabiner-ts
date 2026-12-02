@@ -42,6 +42,8 @@ enum WindowManager {
       await cycleWindowLayout(command: layoutCommand)
     case .moveWindowToDisplay(let moveCommand):
       moveFrontmostWindowToNextDisplay(command: moveCommand)
+    case .cascadeAppWindows(let cascadeCommand):
+      cascadeFrontmostAppWindows(command: cascadeCommand)
     }
   }
 
@@ -222,23 +224,85 @@ enum WindowManager {
     origin.y = min(max(origin.y, target.minY), max(target.minY, target.maxY - windowFrame.height))
     setPointAttribute(frontWindow, attribute: kAXPositionAttribute, point: origin)
 
-    if command.focusAfterLayout.raiseWindow {
-      AXUIElementPerformAction(frontWindow, kAXRaiseAction as CFString)
+    restoreFocus(
+      frontWindow: frontWindow,
+      applicationElement: applicationElement,
+      windowToken: token(
+        for: frontWindow,
+        bundleIdentifier: bundleIdentifier,
+        processIdentifier: application.processIdentifier),
+      policy: command.focusAfterLayout)
+  }
+
+  /// Cascades all other usable windows of the frontmost app behind the
+  /// frontmost window, matching its current size and pulling windows from
+  /// other displays onto its display.
+  private static func cascadeFrontmostAppWindows(command: CascadeAppWindowsCommand) {
+    guard let application = NSWorkspace.shared.frontmostApplication,
+      let bundleIdentifier = application.bundleIdentifier
+    else {
+      return
     }
-    if command.focusAfterLayout.refocusWindow {
-      AXUIElementSetAttributeValue(
-        applicationElement,
-        kAXFocusedWindowAttribute as CFString,
-        frontWindow)
+
+    let applicationElement = AXUIElementCreateApplication(application.processIdentifier)
+    AXUIElementSetMessagingTimeout(
+      applicationElement, Float(command.timeouts.axMessagingTimeoutSeconds))
+    guard let frontWindow = focusedUsableWindow(applicationElement, filter: command.windowFilter),
+      let focusedFrame = copyFrame(frontWindow),
+      let screen = resolveScreen(
+        strategy: .existing,
+        focusedFrame: focusedFrame,
+        windowFrame: focusedFrame)
+    else {
+      return
     }
-    // AX observer callbacks arrive through the main run loop after this call returns.
-    if command.focusAfterLayout.raiseWindow || command.focusAfterLayout.refocusWindow {
-      CommandCoordinator.registerFocusSuppression(
-        for: token(
-          for: frontWindow,
-          bundleIdentifier: bundleIdentifier,
-          processIdentifier: application.processIdentifier))
+
+    let otherWindows = otherUsableWindows(
+      applicationElement,
+      excluding: frontWindow,
+      filter: command.windowFilter)
+    guard !otherWindows.isEmpty else { return }
+
+    let frames = LayoutCalculator.cascadeFrames(
+      baseFrame: focusedFrame,
+      count: otherWindows.count + 1,
+      offset: command.cascadeOffset,
+      screen: screen,
+      screenFrame: command.screenFrame,
+      edgeBehavior: command.cascadeEdgeBehavior)
+    let referenceFrame = screen.referenceFrame(command.screenFrame)
+    let anchor = WindowLayout.ResizeAnchor(horizontal: .left, vertical: .top)
+    for (index, window) in otherWindows.enumerated() {
+      var targetFrame = frames[index + 1]
+      if !command.matchFrontmostSize, let currentSize = copyFrame(window)?.size {
+        targetFrame = CGRect(
+          origin: CGPoint(
+            x: min(
+              max(targetFrame.minX, referenceFrame.minX),
+              max(referenceFrame.minX, referenceFrame.maxX - currentSize.width)),
+            y: min(
+              max(targetFrame.minY, referenceFrame.minY),
+              max(referenceFrame.minY, referenceFrame.maxY - currentSize.height))),
+          size: currentSize)
+      }
+      setFrame(
+        targetFrame,
+        window: window,
+        anchor: anchor,
+        referenceFrame: referenceFrame)
     }
+
+    if command.raiseBackgroundWindows {
+      raiseBackgroundWindows(otherWindows)
+    }
+    restoreFocus(
+      frontWindow: frontWindow,
+      applicationElement: applicationElement,
+      windowToken: token(
+        for: frontWindow,
+        bundleIdentifier: bundleIdentifier,
+        processIdentifier: application.processIdentifier),
+      policy: command.focusAfterLayout)
   }
 
   private static func apply(
@@ -266,9 +330,10 @@ enum WindowManager {
     case .all:
       windows =
         [frontWindow]
-        + allUsableWindows(applicationElement, filter: command.windowFilter).filter {
-          !CFEqual($0, frontWindow)
-        }
+        + otherUsableWindows(
+          applicationElement,
+          excluding: frontWindow,
+          filter: command.windowFilter)
     }
 
     guard let focusedFrame = copyFrame(frontWindow) else { return }
@@ -307,7 +372,8 @@ enum WindowManager {
         index: index,
         offset: command.cascadeOffset,
         screen: screen,
-        screenFrame: command.screenFrame)
+        screenFrame: command.screenFrame,
+        edgeBehavior: command.cascadeEdgeBehavior)
       setFrame(
         cascadeFrame,
         window: window,
@@ -315,20 +381,48 @@ enum WindowManager {
         referenceFrame: screen.referenceFrame(command.screenFrame))
     }
 
-    let willRestoreFocus =
-      command.focusAfterLayout.raiseWindow
-      || command.focusAfterLayout.refocusWindow
-    if command.focusAfterLayout.raiseWindow {
+    if windows.count > 1 {
+      raiseBackgroundWindows(Array(windows.dropFirst()))
+    }
+    restoreFocus(
+      frontWindow: frontWindow,
+      applicationElement: applicationElement,
+      windowToken: windowToken,
+      policy: command.focusAfterLayout)
+  }
+
+  private static func otherUsableWindows(
+    _ applicationElement: AXUIElement,
+    excluding frontWindow: AXUIElement,
+    filter: WindowFilterPolicy
+  ) -> [AXUIElement] {
+    allUsableWindows(applicationElement, filter: filter).filter { !CFEqual($0, frontWindow) }
+  }
+
+  /// Raises background windows back-to-front so index 0 sits directly behind the frontmost window.
+  private static func raiseBackgroundWindows(_ windows: [AXUIElement]) {
+    for window in windows.reversed() {
+      AXUIElementPerformAction(window, kAXRaiseAction as CFString)
+    }
+  }
+
+  private static func restoreFocus(
+    frontWindow: AXUIElement,
+    applicationElement: AXUIElement,
+    windowToken: AXWindowToken,
+    policy: FocusAfterLayoutPolicy
+  ) {
+    if policy.raiseWindow {
       AXUIElementPerformAction(frontWindow, kAXRaiseAction as CFString)
     }
-    if command.focusAfterLayout.refocusWindow {
+    if policy.refocusWindow {
       AXUIElementSetAttributeValue(
         applicationElement,
         kAXFocusedWindowAttribute as CFString,
         frontWindow)
     }
     // AX observer callbacks arrive through the main run loop after this call returns.
-    if willRestoreFocus {
+    if policy.raiseWindow || policy.refocusWindow {
       CommandCoordinator.registerFocusSuppression(for: windowToken)
     }
   }

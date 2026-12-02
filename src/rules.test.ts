@@ -286,4 +286,23 @@ describe("window layout rules", () => {
     commands.forEach(assertSharedPolicyGroups);
     commands.forEach((c) => assertCyclePolicy(c, false, false));
   });
+
+  test("hyper t cascades other windows of the frontmost app behind it", () => {
+    const launchers = manipulatorsFor(
+      "Hyper T cascades other windows of the frontmost app behind it",
+    );
+    const commands = sendUserCommandsOf(launchers);
+
+    expect(launchers.map((m) => m.from.keyCode)).toEqual([KeyCode.T]);
+    assertHyperModifiers(launchers);
+    expect(commands[0].payload.version).toBe(3);
+    expect(commands[0].payload.command).toBe("cascade_app_windows");
+    expect(commands[0].payload.cascade_edge_behavior).toBe("bounce");
+    expect(commands[0].payload.match_frontmost_size).toBe(true);
+    expect(commands[0].payload.raise_background_windows).toBe(true);
+    expect(commands[0].payload.screen_frame).toBe("visible");
+    expect(num(obj(commands[0].payload.cascade_offset).x)).toBe(40);
+    expect(num(obj(commands[0].payload.cascade_offset).y)).toBe(-40);
+    assertSharedPolicyGroups(commands[0]);
+  });
 });

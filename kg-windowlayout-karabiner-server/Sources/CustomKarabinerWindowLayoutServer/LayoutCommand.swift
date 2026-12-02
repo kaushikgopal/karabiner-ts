@@ -3,6 +3,7 @@ import Foundation
 enum UserCommand: Sendable {
   case cycleWindowLayout(WindowLayoutCommand)
   case moveWindowToDisplay(MoveWindowToDisplayCommand)
+  case cascadeAppWindows(CascadeAppWindowsCommand)
 
   static func decode(json: Any) throws -> UserCommand {
     let data = try JSONSerialization.data(withJSONObject: json)
@@ -21,6 +22,22 @@ enum UserCommand: Sendable {
           screenFrame: payload.screenFrame ?? .visible,
           focusAfterLayout: payload.focusAfterLayout ?? .default,
           timeouts: payload.timeouts ?? .default))
+    case "cascade_app_windows":
+      let payload = try JSONDecoder().decode(CascadePayload.self, from: data)
+      let timeouts = payload.timeouts ?? .default
+      guard timeouts.hasValidValues else {
+        throw CommandError.invalidTimeouts
+      }
+      return .cascadeAppWindows(
+        CascadeAppWindowsCommand(
+          cascadeOffset: payload.cascadeOffset ?? CascadeOffset(x: 40, y: -40),
+          cascadeEdgeBehavior: payload.cascadeEdgeBehavior ?? .bounce,
+          matchFrontmostSize: payload.matchFrontmostSize ?? true,
+          raiseBackgroundWindows: payload.raiseBackgroundWindows ?? true,
+          windowFilter: payload.windowFilter ?? .default,
+          screenFrame: payload.screenFrame ?? .visible,
+          focusAfterLayout: payload.focusAfterLayout ?? .default,
+          timeouts: timeouts))
     case let command:
       throw CommandError.unknownCommand(command)
     }
@@ -87,6 +104,7 @@ enum UserCommand: Sendable {
         screenFrame: payload.screenFrame,
         windowScope: payload.windowScope,
         cascadeOffset: payload.cascadeOffset,
+        cascadeEdgeBehavior: payload.cascadeEdgeBehavior ?? .bounce,
         layouts: payload.layouts,
         windowFilter: payload.windowFilter ?? .default,
         focusAfterLayout: payload.focusAfterLayout ?? .default,
@@ -100,6 +118,8 @@ enum UserCommand: Sendable {
       return command.cycleID
     case .moveWindowToDisplay:
       return "move_window_to_display"
+    case .cascadeAppWindows:
+      return "cascade_app_windows"
     }
   }
 
@@ -107,7 +127,7 @@ enum UserCommand: Sendable {
     switch self {
     case .cycleWindowLayout(let command):
       return command.cyclePolicy
-    case .moveWindowToDisplay:
+    case .moveWindowToDisplay, .cascadeAppWindows:
       return .default
     }
   }
@@ -131,6 +151,28 @@ enum UserCommand: Sendable {
     }
   }
 
+  private struct CascadePayload: Decodable {
+    let cascadeOffset: CascadeOffset?
+    let cascadeEdgeBehavior: CascadeEdgeBehavior?
+    let matchFrontmostSize: Bool?
+    let raiseBackgroundWindows: Bool?
+    let windowFilter: WindowFilterPolicy?
+    let screenFrame: ScreenFrame?
+    let focusAfterLayout: FocusAfterLayoutPolicy?
+    let timeouts: TimeoutsPolicy?
+
+    enum CodingKeys: String, CodingKey {
+      case cascadeOffset = "cascade_offset"
+      case cascadeEdgeBehavior = "cascade_edge_behavior"
+      case matchFrontmostSize = "match_frontmost_size"
+      case raiseBackgroundWindows = "raise_background_windows"
+      case windowFilter = "window_filter"
+      case screenFrame = "screen_frame"
+      case focusAfterLayout = "focus_after_layout"
+      case timeouts
+    }
+  }
+
   private struct Payload: Decodable {
     let version: Int
     let command: String
@@ -140,6 +182,7 @@ enum UserCommand: Sendable {
     let screenFrame: ScreenFrame
     let windowScope: WindowScope
     let cascadeOffset: CascadeOffset
+    let cascadeEdgeBehavior: CascadeEdgeBehavior?
     let layouts: [WindowLayout]
     let windowFilter: WindowFilterPolicy?
     let focusAfterLayout: FocusAfterLayoutPolicy?
@@ -155,6 +198,7 @@ enum UserCommand: Sendable {
       case screenFrame = "screen_frame"
       case windowScope = "window_scope"
       case cascadeOffset = "cascade_offset"
+      case cascadeEdgeBehavior = "cascade_edge_behavior"
       case layouts
       case windowFilter = "window_filter"
       case focusAfterLayout = "focus_after_layout"
@@ -219,6 +263,17 @@ struct MoveWindowToDisplayCommand: Sendable {
   let timeouts: TimeoutsPolicy
 }
 
+struct CascadeAppWindowsCommand: Sendable {
+  let cascadeOffset: CascadeOffset
+  let cascadeEdgeBehavior: CascadeEdgeBehavior
+  let matchFrontmostSize: Bool
+  let raiseBackgroundWindows: Bool
+  let windowFilter: WindowFilterPolicy
+  let screenFrame: ScreenFrame
+  let focusAfterLayout: FocusAfterLayoutPolicy
+  let timeouts: TimeoutsPolicy
+}
+
 struct WindowLayoutCommand: Sendable {
   let cycleID: String
   let target: WindowTarget
@@ -226,6 +281,7 @@ struct WindowLayoutCommand: Sendable {
   let screenFrame: ScreenFrame
   let windowScope: WindowScope
   let cascadeOffset: CascadeOffset
+  let cascadeEdgeBehavior: CascadeEdgeBehavior
   let layouts: [WindowLayout]
   let windowFilter: WindowFilterPolicy
   let focusAfterLayout: FocusAfterLayoutPolicy
@@ -400,6 +456,11 @@ enum WindowScope: String, Decodable, Sendable {
 struct CascadeOffset: Decodable, Sendable {
   let x: Double
   let y: Double
+}
+
+enum CascadeEdgeBehavior: String, Decodable, Sendable {
+  case bounce
+  case clamp
 }
 
 struct WindowLayout: Decodable, Sendable {

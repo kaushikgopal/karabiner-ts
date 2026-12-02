@@ -264,6 +264,64 @@ final class UserCommandTests: XCTestCase {
     XCTAssertEqual(layoutCommand.cyclePolicy.focusOnlyWhenNotFrontmost, true)
   }
 
+  func testDecodesCascadeAppWindowsCommandWithDefaults() throws {
+    let command = try UserCommand.decode(json: [
+      "version": 3,
+      "command": "cascade_app_windows",
+    ])
+
+    guard case .cascadeAppWindows(let cascadeCommand) = command else {
+      return XCTFail("Expected a cascade app windows command")
+    }
+    XCTAssertEqual(cascadeCommand.cascadeOffset.x, 40)
+    XCTAssertEqual(cascadeCommand.cascadeOffset.y, -40)
+    XCTAssertEqual(cascadeCommand.cascadeEdgeBehavior, .bounce)
+    XCTAssertEqual(cascadeCommand.matchFrontmostSize, true)
+    XCTAssertEqual(cascadeCommand.raiseBackgroundWindows, true)
+    XCTAssertEqual(cascadeCommand.screenFrame, .visible)
+    XCTAssertEqual(cascadeCommand.windowFilter.standardOnly, true)
+    XCTAssertEqual(cascadeCommand.focusAfterLayout.raiseWindow, true)
+    XCTAssertEqual(cascadeCommand.focusAfterLayout.refocusWindow, true)
+    XCTAssertEqual(command.taskIdentifier, "cascade_app_windows")
+  }
+
+  func testDecodesCascadeAppWindowsCommandWithExplicitOffsetAndPolicies() throws {
+    let command = try UserCommand.decode(json: [
+      "version": 3,
+      "command": "cascade_app_windows",
+      "cascade_offset": ["x": 20, "y": -20],
+      "cascade_edge_behavior": "clamp",
+      "match_frontmost_size": false,
+      "raise_background_windows": false,
+      "screen_frame": "full",
+      "window_filter": ["reject_minimized": false],
+      "focus_after_layout": ["raise_window": false, "refocus_window": true],
+      "timeouts": ["ax_messaging_timeout_seconds": 2.0, "poll_interval_milliseconds": 50],
+    ])
+
+    guard case .cascadeAppWindows(let cascadeCommand) = command else {
+      return XCTFail("Expected a cascade app windows command")
+    }
+    XCTAssertEqual(cascadeCommand.cascadeOffset.x, 20)
+    XCTAssertEqual(cascadeCommand.cascadeOffset.y, -20)
+    XCTAssertEqual(cascadeCommand.cascadeEdgeBehavior, .clamp)
+    XCTAssertEqual(cascadeCommand.matchFrontmostSize, false)
+    XCTAssertEqual(cascadeCommand.raiseBackgroundWindows, false)
+    XCTAssertEqual(cascadeCommand.screenFrame, .full)
+    XCTAssertEqual(cascadeCommand.windowFilter.rejectMinimized, false)
+    XCTAssertEqual(cascadeCommand.focusAfterLayout.raiseWindow, false)
+    XCTAssertEqual(cascadeCommand.timeouts.axMessagingTimeoutSeconds, 2.0)
+  }
+
+  func testRejectsCascadeAppWindowsWithInvalidTimeouts() {
+    XCTAssertThrowsError(
+      try UserCommand.decode(json: [
+        "version": 3,
+        "command": "cascade_app_windows",
+        "timeouts": ["poll_interval_milliseconds": 0],
+      ]))
+  }
+
   private func commandPayload(target: [String: Any]) -> [String: Any] {
     [
       "version": 3,

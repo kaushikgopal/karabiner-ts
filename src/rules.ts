@@ -474,6 +474,29 @@ function moveWindowToDisplayUserCommand(): SendUserCommand {
   };
 }
 
+// Cascades all other windows of the frontmost app behind it at its current
+// dimensions, stepping 40pt up and 40pt right and bouncing off display edges.
+function cascadeAppWindowsUserCommand(
+  x = 40,
+  y = -40,
+  edgeBehavior: "bounce" | "clamp" = "bounce",
+): SendUserCommand {
+  return {
+    payload: {
+      version: 3,
+      command: "cascade_app_windows",
+      cascade_offset: { x, y },
+      cascade_edge_behavior: edgeBehavior,
+      match_frontmost_size: true,
+      raise_background_windows: true,
+      screen_frame: "visible",
+      window_filter: windowFilterPolicyToJson(windowFilterPolicy),
+      focus_after_layout: focusAfterLayoutPolicyToJson(focusAfterLayoutPolicy),
+      timeouts: timeoutsPolicyToJson(timeoutsPolicy),
+    },
+  };
+}
+
 function windowLayoutToJson(layout: WindowLayout): JsonObject {
   const o: JsonObject = {
     insets: {
@@ -573,6 +596,17 @@ export function createMainRules(): KarabinerRule[] {
           fromKey: KeyCode.D,
           fromModifiers: { mandatory: newCapsLockModifiers },
           sendUserCommand: moveWindowToDisplayUserCommand(),
+        },
+      ],
+    }),
+    karabinerRule({
+      description:
+        "Hyper T cascades other windows of the frontmost app behind it",
+      mappings: [
+        {
+          fromKey: KeyCode.T,
+          fromModifiers: { mandatory: newCapsLockModifiers },
+          sendUserCommand: cascadeAppWindowsUserCommand(),
         },
       ],
     }),
