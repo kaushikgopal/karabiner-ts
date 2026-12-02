@@ -278,7 +278,7 @@ const appWindowShortcuts: AppWindowShortcut[] = [
   {
     ...appWindowShortcut(
       KeyCode.B,
-      "org.mozilla.firefox",
+      "com.brave.Browser",
       offsetLayouts(240, 96, browserFocusedLayout),
     ),
     windowScope: "all",
@@ -291,6 +291,7 @@ const appWindowShortcuts: AppWindowShortcut[] = [
     ]),
     fallbackBundleIdentifiers: ["com.mitchellh.ghostty"],
   },
+  appWindowShortcut(KeyCode.Y, "org.ladybird.Ladybird"),
 ];
 
 const directionalWindowShortcuts: DirectionalWindowShortcut[] = [

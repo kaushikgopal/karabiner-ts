@@ -102,11 +102,12 @@ describe("window layout rules", () => {
       KeyCode.Num0,
       KeyCode.B,
       KeyCode.T,
+      KeyCode.Y,
     ]);
     assertHyperModifiers(launchers);
-    expect(commands.map((c) => c.payload.version)).toEqual(Array(8).fill(3));
+    expect(commands.map((c) => c.payload.version)).toEqual(Array(9).fill(3));
     expect(commands.map((c) => c.payload.command)).toEqual(
-      Array(8).fill("cycle_window_layout"),
+      Array(9).fill("cycle_window_layout"),
     );
     expect(
       commands.map((c) => obj(c.payload.target).bundle_identifier),
@@ -117,17 +118,18 @@ describe("window layout rules", () => {
       "md.obsidian",
       "com.tinyspeck.slackmacgap",
       "com.spotify.client",
-      "org.mozilla.firefox",
+      "com.brave.Browser",
       "com.superlogical.rex",
+      "org.ladybird.Ladybird",
     ]);
     expect(
       arr(obj(commands[7].payload.target).fallback_bundle_identifiers).map(str),
     ).toEqual(["com.mitchellh.ghostty"]);
     expect(commands.map((c) => arr(c.payload.layouts).length)).toEqual([
-      1, 2, 2, 2, 2, 1, 2, 2,
+      1, 2, 2, 2, 2, 1, 2, 2, 2,
     ]);
     expect(commands.map((c) => c.payload.screen_strategy)).toEqual(
-      Array(8).fill("existing"),
+      Array(9).fill("existing"),
     );
     const appTarget = obj(commands[0].payload.target);
     expect(appTarget.open_if_needed).toBe(true);
@@ -153,7 +155,7 @@ describe("window layout rules", () => {
       commands
         .filter((_, index) => index !== 6)
         .map((c) => c.payload.window_scope),
-    ).toEqual(Array(7).fill("focused"));
+    ).toEqual(Array(8).fill("focused"));
 
     const onePasswordLayout = obj(arr(commands[0].payload.layouts)[0]);
     expect(arr(commands[0].payload.layouts).length).toBe(1);
