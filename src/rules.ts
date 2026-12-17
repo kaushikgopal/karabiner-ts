@@ -292,6 +292,7 @@ const appWindowShortcuts: AppWindowShortcut[] = [
     fallbackBundleIdentifiers: ["com.mitchellh.ghostty"],
   },
   appWindowShortcut(KeyCode.Y, "org.ladybird.Ladybird"),
+  appWindowShortcut(KeyCode.G, "com.google.GeminiMacOS"),
 ];
 
 const directionalWindowShortcuts: DirectionalWindowShortcut[] = [
