@@ -118,7 +118,7 @@ describe("window layout rules", () => {
       "md.obsidian",
       "com.tinyspeck.slackmacgap",
       "com.spotify.client",
-      "com.brave.Browser",
+      "com.brave.Browser.origin",
       "com.superlogical.rex",
       "org.ladybird.Ladybird",
     ]);

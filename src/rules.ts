@@ -278,7 +278,7 @@ const appWindowShortcuts: AppWindowShortcut[] = [
   {
     ...appWindowShortcut(
       KeyCode.B,
-      "com.brave.Browser",
+      "com.brave.Browser.origin",
       offsetLayouts(240, 96, browserFocusedLayout),
     ),
     windowScope: "all",

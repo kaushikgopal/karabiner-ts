@@ -664,10 +664,10 @@
                                             "payload": {
                                                 "version": 3,
                                                 "command": "cycle_window_layout",
-                                                "cycle_id": "app:com.brave.Browser",
+                                                "cycle_id": "app:com.brave.Browser.origin",
                                                 "target": {
                                                     "type": "application",
-                                                    "bundle_identifier": "com.brave.Browser",
+                                                    "bundle_identifier": "com.brave.Browser.origin",
                                                     "open_if_needed": true,
                                                     "activate": true,
                                                     "activate_all_windows": true
